@@ -1,0 +1,1679 @@
+[
+    {
+        "id": "849727319b6c85d7",
+        "type": "tab",
+        "label": "Flow 11",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "28c96abc6382cb0f",
+        "type": "inject",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 100,
+        "wires": [
+            [
+                "bf12859a21a1779a",
+                "ed50e2b7f826cd65",
+                "f0435548b82c542a",
+                "baf0a60234bf3160"
+            ]
+        ]
+    },
+    {
+        "id": "bf12859a21a1779a",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "Generate Sensor Data",
+        "func": "\nconst random = (min, max) =>\n    Number((Math.random() * (max - min) + min).toFixed(2));\n\nconst devices = [\"pks_01\", \"pks_02\"];\n\nconst messages = devices.map(deviceId => {\n    return {\n        topic: \"pks/sensor/raw\",\n        payload: {\n            device_id: deviceId,\n            timestamp: new Date().toISOString(),\n            sterilizer: {\n                temperature: random(120, 135),\n                pressure: random(2.0, 3.5)\n            },\n            motor: {\n                vibration: random(1.0, 7.0),\n                conveyor_speed: random(60, 100)\n            },\n            tank: {\n                level: random(20, 100)\n            }\n        }\n    };\n});\n\nreturn [messages];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 100,
+        "wires": [
+            [
+                "7a95c787a585b165"
+            ]
+        ]
+    },
+    {
+        "id": "7a95c787a585b165",
+        "type": "mqtt out",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "topic": "pks/sensor/raw",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "133f74626d5a759c",
+        "x": 700,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "d0be85f0126d2b35",
+        "type": "mqtt in",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "topic": "pks/sensor/raw",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "133f74626d5a759c",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 180,
+        "wires": [
+            [
+                "69d658c15115f23c"
+            ]
+        ]
+    },
+    {
+        "id": "69d658c15115f23c",
+        "type": "json",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 390,
+        "y": 180,
+        "wires": [
+            [
+                "1072a49d83486765"
+            ]
+        ]
+    },
+    {
+        "id": "1072a49d83486765",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 5",
+        "func": "\nlet data = msg.payload;\n\n// Pastikan payload berupa object\nif (typeof data === \"string\") {\n    try {\n        data = JSON.parse(data);\n    } catch (err) {\n        node.error(\"JSON tidak valid\", msg);\n        return null;\n    }\n}\n\n// Validasi data\nif (!data || !data.device_id || !data.timestamp) {\n    node.warn(\"Device ID atau timestamp tidak ditemukan\");\n    return null;\n}\n\n// Validasi struktur sensor\nif (\n    typeof data.sterilizer?.temperature !== \"number\" ||\n    typeof data.sterilizer?.pressure !== \"number\" ||\n    typeof data.motor?.vibration !== \"number\" ||\n    typeof data.motor?.conveyor_speed !== \"number\" ||\n    typeof data.tank?.level !== \"number\"\n) {\n    node.warn(\"Data sensor tidak valid\");\n    return null;\n}\n\n// Susun data Kafka\nconst kafkaData = {\n    source: \"mqtt\",\n    device_id: String(data.device_id),\n    timestamp: data.timestamp,\n    sterilizer: data.sterilizer,\n    motor: data.motor,\n    tank: data.tank\n};\n\n// Gunakan device_id sebagai Kafka message key\nmsg.key = String(data.device_id);\n\n// Ubah payload menjadi JSON string\nmsg.payload = JSON.stringify(kafkaData);\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 180,
+        "wires": [
+            [
+                "d78f18b7840492ed"
+            ]
+        ]
+    },
+    {
+        "id": "d78f18b7840492ed",
+        "type": "kafkajs-producer",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "client": "7cac72bf96f910dc",
+        "topic": "pks.sensor.raw",
+        "advancedoptions": true,
+        "acknowledge": "all",
+        "partition": "1",
+        "headeritems": {},
+        "key": "",
+        "responsetimeout": 30000,
+        "transactiontimeout": 60000,
+        "metadatamaxage": 300000,
+        "allowautotopiccreation": false,
+        "x": 730,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "28862b775dea0290",
+        "type": "kafkajs-consumer",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "client": "83d7c6bedac28208",
+        "groupid": "pks-influx-consumer",
+        "topic": "pks.sensor.raw",
+        "advancedoptions": false,
+        "autocommitinterval": 5000,
+        "autocommitthreshold": 100,
+        "sessiontimeout": 30000,
+        "rebalancetimeout": 60000,
+        "heartbeatinterval": 3000,
+        "metadatamaxage": 300000,
+        "maxbytesperpartition": 1048576,
+        "minbytes": 1,
+        "maxbytes": 10485760,
+        "maxwaittimeinms": 5000,
+        "frombeginning": false,
+        "clearoffsets": false,
+        "allowautotopiccreation": false,
+        "x": 200,
+        "y": 300,
+        "wires": [
+            [
+                "2703befddef69508",
+                "aa820a1cbfb0fe4f",
+                "41a5f2bf45dfa6c8",
+                "dfdbed681c47492c",
+                "40fe0d3ce17d8fd5",
+                "99755b154dbed7b8"
+            ]
+        ]
+    },
+    {
+        "id": "2703befddef69508",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 6",
+        "func": "\nlet raw = msg.payload;\n\nif (raw && raw.value !== undefined) {\n    raw = raw.value;\n}\n\nif (Buffer.isBuffer(raw)) {\n    raw = raw.toString(\"utf8\");\n}\n\nlet data;\n\ntry {\n    data = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n} catch (err) {\n    node.error(\"Gagal membaca JSON: \" + err.message, msg);\n    return null;\n}\n\nif (!data || !data.device_id || !data.timestamp) {\n    node.error(\"Data sensor tidak lengkap\", msg);\n    return null;\n}\n\nconst timestamp = new Date(data.timestamp);\n\nif (isNaN(timestamp.getTime())) {\n    node.error(\"Timestamp tidak valid\", msg);\n    return null;\n}\n\nif (!data.sterilizer || !data.motor || !data.tank) {\n    node.error(\"Struktur data sensor tidak lengkap\", msg);\n    return null;\n}\n\nconst temperature = Number(data.sterilizer.temperature);\nconst pressure = Number(data.sterilizer.pressure);\nconst vibration = Number(data.motor.vibration);\nconst conveyorSpeed = Number(data.motor.conveyor_speed);\nconst tankLevel = Number(data.tank.level);\n\nconst values = [\n    temperature,\n    pressure,\n    vibration,\n    conveyorSpeed,\n    tankLevel\n];\n\nif (!values.every(Number.isFinite)) {\n    node.error(\"Nilai sensor tidak valid\", msg);\n    return null;\n}\n\nconst deviceTag = {\n    device_id: String(data.device_id)\n};\n\nconst measurements = [\n    {\n        measurement: \"sterilizer\",\n        fields: {\n            temperature: temperature,\n            pressure: pressure\n        }\n    },\n    {\n        measurement: \"motor\",\n        fields: {\n            vibration: vibration,\n            conveyor_speed: conveyorSpeed\n        }\n    },\n    {\n        measurement: \"tank\",\n        fields: {\n            level: tankLevel\n        }\n    }\n];\n\nfor (const item of measurements) {\n    node.send({\n        measurement: item.measurement,\n        payload: [item.fields, deviceTag],\n        timestamp: timestamp\n    });\n}\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 300,
+        "wires": [
+            [
+                "6260a55b99e8469d"
+            ]
+        ]
+    },
+    {
+        "id": "6260a55b99e8469d",
+        "type": "influxdb out",
+        "z": "849727319b6c85d7",
+        "influxdb": "9754e69c58f59dae",
+        "name": "",
+        "measurement": "sterilizer",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "organisation",
+        "bucket": "bucket",
+        "x": 780,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "835945f5c6498569",
+        "type": "ui-gauge",
+        "z": "849727319b6c85d7",
+        "name": "Suhu Sterilizer",
+        "group": "abe0979453c3d3bf",
+        "order": 15,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "\tSuhu Sterilizer",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "°C",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "4",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "7",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": "100",
+        "max": "150",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 400,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "4b4322bf5c88ff55",
+        "type": "ui-gauge",
+        "z": "849727319b6c85d7",
+        "name": "Tekanan Sterilizer",
+        "group": "abe0979453c3d3bf",
+        "order": 14,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Tekanan Sterilizer",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "bar",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "4",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "7",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "10",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 410,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5fd6121d9a7ac8d8",
+        "type": "ui-gauge",
+        "z": "849727319b6c85d7",
+        "name": "Getaran Motor",
+        "group": "abe0979453c3d3bf",
+        "order": 13,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Getaran Motor",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "mm/s",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "4",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "7",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": 10,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 480,
+        "y": 420,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5a92fad11f0360d2",
+        "type": "ui-gauge",
+        "z": "849727319b6c85d7",
+        "name": "Kecepatan Conveyor",
+        "group": "abe0979453c3d3bf",
+        "order": 12,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Kecepatan Conveyor",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "4",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "7",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "120",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 720,
+        "y": 440,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "e8abaf84e24b7e7c",
+        "type": "ui-gauge",
+        "z": "849727319b6c85d7",
+        "name": "Level Tangki",
+        "group": "abe0979453c3d3bf",
+        "order": 11,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Level Tangki",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "4",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "7",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "100",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 490,
+        "y": 520,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "aa820a1cbfb0fe4f",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 7",
+        "func": "\n// Ambil pesan dari Kafka Consumer\nlet raw = msg.payload;\n\n// KafkaJS Consumer menyimpan data pada payload.value\nif (raw && raw.value !== undefined) {\n    raw = raw.value;\n}\n\n// Konversi Buffer menjadi string jika diperlukan\nif (Buffer.isBuffer(raw)) {\n    raw = raw.toString(\"utf8\");\n}\n\n// Parse JSON\nlet data;\n\ntry {\n    data = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n} catch (err) {\n    node.warn(\"JSON tidak valid: \" + err.message);\n    return null;\n}\n\n// Ambil lima nilai sensor\nconst values = [\n    Number(data.sterilizer.temperature),\n    Number(data.sterilizer.pressure),\n    Number(data.motor.vibration),\n    Number(data.motor.conveyor_speed),\n    Number(data.tank.level)\n];\n\n// Validasi semua nilai\nif (!values.every(Number.isFinite)) {\n    node.warn(\"Ada nilai sensor yang tidak valid\");\n    return null;\n}\n\n// Kirim ke lima output secara berurutan\nreturn values.map(value => ({\n    payload: value\n}));\n",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 120,
+        "y": 480,
+        "wires": [
+            [
+                "835945f5c6498569"
+            ],
+            [
+                "4b4322bf5c88ff55"
+            ],
+            [
+                "5fd6121d9a7ac8d8"
+            ],
+            [
+                "5a92fad11f0360d2"
+            ],
+            [
+                "e8abaf84e24b7e7c"
+            ]
+        ]
+    },
+    {
+        "id": "1edf31118522d2b3",
+        "type": "ui-chart",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Histori Sterilizer",
+        "label": "Histori Sterilizer",
+        "order": 16,
+        "chartType": "line",
+        "category": "[\"temperature\",\"pressure\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": 1,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 8,
+        "className": "",
+        "interpolation": "linear",
+        "x": 640,
+        "y": 560,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ed50e2b7f826cd65",
+        "type": "influxdb in",
+        "z": "849727319b6c85d7",
+        "influxdb": "9754e69c58f59dae",
+        "name": "",
+        "query": "SELECT * FROM sterilizer ORDER BY time DESC LIMIT 50",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "organisation",
+        "x": 90,
+        "y": 640,
+        "wires": [
+            [
+                "465f65243b0f7780"
+            ]
+        ]
+    },
+    {
+        "id": "465f65243b0f7780",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function Transform Sterilizer History",
+        "func": "\nconst rows = Array.isArray(msg.payload) ? msg.payload : [];\n\nif (rows.length === 0) {\n    node.warn(\"Tidak ada data Sterilizer\");\n    return null;\n}\n\nmsg.payload = rows\n    .map(row => ({\n        time: new Date(row.time).getTime(),\n        temperature: Number(row.temperature),\n        pressure: Number(row.pressure)\n    }))\n    .filter(row =>\n        Number.isFinite(row.time) &&\n        Number.isFinite(row.temperature) &&\n        Number.isFinite(row.pressure)\n    )\n    .sort((a, b) => a.time - b.time);\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 620,
+        "wires": [
+            [
+                "1edf31118522d2b3"
+            ]
+        ]
+    },
+    {
+        "id": "53db722270e51eeb",
+        "type": "ui-chart",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Histori Tangki",
+        "label": "Histori Tangki",
+        "order": 17,
+        "chartType": "line",
+        "category": "[\"level\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": 1,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 8,
+        "className": "",
+        "interpolation": "linear",
+        "x": 660,
+        "y": 740,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9e765f50d592b92e",
+        "type": "ui-chart",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Histori Motor",
+        "label": "\tHistori Motor",
+        "order": 18,
+        "chartType": "line",
+        "category": "[\"vibration\",\"conveyor_speed\"]",
+        "categoryType": "json",
+        "xAxisLabel": "Time",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": 1,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 8,
+        "className": "",
+        "interpolation": "linear",
+        "x": 650,
+        "y": 660,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7a3569e0077f504f",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 8",
+        "func": "\nconst rows = Array.isArray(msg.payload) ? msg.payload : [];\n\nif (rows.length === 0) {\n    node.warn(\"Tidak ada data Motor\");\n    return null;\n}\n\nmsg.payload = rows\n    .map(row => ({\n        time: new Date(row.time).getTime(),\n        vibration: Number(row.vibration),\n        conveyor_speed: Number(row.conveyor_speed)\n    }))\n    .filter(row =>\n        Number.isFinite(row.time) &&\n        Number.isFinite(row.vibration) &&\n        Number.isFinite(row.conveyor_speed)\n    )\n    .sort((a, b) => a.time - b.time);\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 700,
+        "wires": [
+            [
+                "9e765f50d592b92e"
+            ]
+        ]
+    },
+    {
+        "id": "d1630f623f83a2fb",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 9",
+        "func": "\nconst rows = Array.isArray(msg.payload) ? msg.payload : [];\n\nif (rows.length === 0) {\n    node.warn(\"Tidak ada data Tank\");\n    return null;\n}\n\nmsg.payload = rows\n    .map(row => ({\n        time: new Date(row.time).getTime(),\n        level: Number(row.level)\n    }))\n    .filter(row =>\n        Number.isFinite(row.time) &&\n        Number.isFinite(row.level)\n    )\n    .sort((a, b) => a.time - b.time);\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 780,
+        "wires": [
+            [
+                "53db722270e51eeb"
+            ]
+        ]
+    },
+    {
+        "id": "f0435548b82c542a",
+        "type": "influxdb in",
+        "z": "849727319b6c85d7",
+        "influxdb": "9754e69c58f59dae",
+        "name": "",
+        "query": "SELECT * FROM motor ORDER BY time DESC LIMIT 50",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "organisation",
+        "x": 110,
+        "y": 700,
+        "wires": [
+            [
+                "7a3569e0077f504f"
+            ]
+        ]
+    },
+    {
+        "id": "baf0a60234bf3160",
+        "type": "influxdb in",
+        "z": "849727319b6c85d7",
+        "influxdb": "9754e69c58f59dae",
+        "name": "",
+        "query": "SELECT * FROM tank ORDER BY time DESC LIMIT 50",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "organisation",
+        "x": 90,
+        "y": 780,
+        "wires": [
+            [
+                "d1630f623f83a2fb"
+            ]
+        ]
+    },
+    {
+        "id": "41a5f2bf45dfa6c8",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "PKS Alert Detection",
+        "func": "\nlet raw = msg.payload;\n\nif (raw && raw.value !== undefined) {\n    raw = raw.value;\n}\n\nif (Buffer.isBuffer(raw)) {\n    raw = raw.toString(\"utf8\");\n}\n\nlet data;\n\ntry {\n    data = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n} catch (err) {\n    node.warn(\"JSON tidak valid\");\n    return null;\n}\n\nif (!data || !data.device_id || !data.timestamp) {\n    node.warn(\"Identitas perangkat atau timestamp tidak ditemukan\");\n    return null;\n}\n\nconst alerts = [];\n\nif (data.sterilizer.temperature > 130) {\n    alerts.push({\n        device_id: data.device_id,\n        sensor: \"Suhu Sterilizer\",\n        value: data.sterilizer.temperature,\n        status: \"HIGH\"\n    });\n}\n\nif (data.sterilizer.pressure > 3.2) {\n    alerts.push({\n        device_id: data.device_id,\n        sensor: \"Tekanan Sterilizer\",\n        value: data.sterilizer.pressure,\n        status: \"HIGH\"\n    });\n}\n\nif (data.motor.vibration > 5) {\n    alerts.push({\n        device_id: data.device_id,\n        sensor: \"Getaran Motor\",\n        value: data.motor.vibration,\n        status: \"HIGH\"\n    });\n}\n\nif (data.motor.conveyor_speed < 65) {\n    alerts.push({\n        device_id: data.device_id,\n        sensor: \"Kecepatan Conveyor\",\n        value: data.motor.conveyor_speed,\n        status: \"LOW\"\n    });\n}\n\nif (data.tank.level < 30) {\n    alerts.push({\n        device_id: data.device_id,\n        sensor: \"Level Tangki\",\n        value: data.tank.level,\n        status: \"LOW\"\n    });\n}\n\nif (alerts.length === 0) {\n    return null;\n}\n\nmsg.payload = alerts;\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 910,
+        "y": 500,
+        "wires": [
+            [
+                "fbb7d9bf9b78a5b3",
+                "3161d945988cb23f"
+            ]
+        ]
+    },
+    {
+        "id": "d52446aa24376aac",
+        "type": "debug",
+        "z": "849727319b6c85d7",
+        "name": "debug 6",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 950,
+        "y": 840,
+        "wires": []
+    },
+    {
+        "id": "fbb7d9bf9b78a5b3",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 11",
+        "func": "\nconst alerts = Array.isArray(msg.payload) ? msg.payload : [];\n\nif (alerts.length === 0) {\n    return null;\n}\n\nmsg.payload = alerts.map(alert => {\n    return `[${alert.status}] ${alert.sensor}: ${alert.value}`;\n}).join(\"\\n\");\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 870,
+        "y": 660,
+        "wires": [
+            [
+                "4bbcf25bb3d54fc0"
+            ]
+        ]
+    },
+    {
+        "id": "4bbcf25bb3d54fc0",
+        "type": "ui-text",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "order": 10,
+        "width": 0,
+        "height": 0,
+        "name": "Peringatan Sistem PKS",
+        "label": "Peringatan Sistem PKS",
+        "format": "{{msg.payload}}",
+        "layout": "row-left",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1090,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "dfdbed681c47492c",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "Virtual Actuator Logic",
+        "func": "\nlet raw = msg.payload;\n\n// Ambil status aktuator yang tersimpan\nlet pumpStatus = context.get(\"pumpStatus\") || \"OFF\";\nlet conveyorStatus = context.get(\"conveyorStatus\") || \"ON\";\n\nlet pumpMode = context.get(\"pumpMode\") || \"AUTO\";\nlet conveyorMode = context.get(\"conveyorMode\") || \"AUTO\";\n\n// =====================================\n// A. PESAN KONTROL DARI MQTT\n// =====================================\nif (\n    typeof msg.topic === \"string\" &&\n    msg.topic.startsWith(\"pks/control/\")\n) {\n    let command;\n\n    try {\n        command = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n    } catch (err) {\n        node.warn(\"Pesan kontrol MQTT tidak valid\");\n        return null;\n    }\n\n    if (msg.topic === \"pks/control/pump\") {\n        if (command.mode === \"AUTO\") {\n            pumpMode = \"AUTO\";\n        } else if (command.mode === \"MANUAL\") {\n            pumpMode = \"MANUAL\";\n\n            if (command.command === \"ON\" || command.command === \"OFF\") {\n                pumpStatus = command.command;\n            }\n        }\n    }\n\n    if (msg.topic === \"pks/control/conveyor\") {\n        if (command.mode === \"AUTO\") {\n            conveyorMode = \"AUTO\";\n        } else if (command.mode === \"MANUAL\") {\n            conveyorMode = \"MANUAL\";\n\n            if (command.command === \"ON\" || command.command === \"OFF\") {\n                conveyorStatus = command.command;\n            }\n        }\n    }\n\n    context.set(\"pumpMode\", pumpMode);\n    context.set(\"conveyorMode\", conveyorMode);\n    context.set(\"pumpStatus\", pumpStatus);\n    context.set(\"conveyorStatus\", conveyorStatus);\n\n    msg.payload = {\n        pump: {\n            name: \"Pompa Tangki\",\n            status: pumpStatus,\n            mode: pumpMode\n        },\n        conveyor: {\n            name: \"Motor Conveyor\",\n            status: conveyorStatus,\n            mode: conveyorMode\n        }\n    };\n\n    return msg;\n}\n\n// =====================================\n// B. PESAN SENSOR DARI KAFKA CONSUMER\n// =====================================\nif (raw && raw.value !== undefined) {\n    raw = raw.value;\n}\n\nif (Buffer.isBuffer(raw)) {\n    raw = raw.toString(\"utf8\");\n}\n\nlet data;\n\ntry {\n    data = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n} catch (err) {\n    node.warn(\"Data sensor tidak valid\");\n    return null;\n}\n\nif (!data || !data.tank || !data.motor) {\n    node.warn(\"Struktur data sensor tidak lengkap\");\n    return null;\n}\n\nconst tankLevel = Number(data.tank.level);\nconst vibration = Number(data.motor.vibration);\n\nif (!Number.isFinite(tankLevel) || !Number.isFinite(vibration)) {\n    node.warn(\"Nilai sensor tidak valid\");\n    return null;\n}\n\n// AUTO pompa dengan hysteresis\nif (pumpMode === \"AUTO\") {\n    if (tankLevel < 30) {\n        pumpStatus = \"ON\";\n    } else if (tankLevel >= 70) {\n        pumpStatus = \"OFF\";\n    }\n}\n\n// AUTO conveyor\nif (conveyorMode === \"AUTO\") {\n    if (vibration > 5) {\n        conveyorStatus = \"OFF\";\n    } else {\n        conveyorStatus = \"ON\";\n    }\n}\n\n// Simpan status\ncontext.set(\"pumpStatus\", pumpStatus);\ncontext.set(\"conveyorStatus\", conveyorStatus);\n\nmsg.payload = {\n    timestamp: data.timestamp,\n\n    pump: {\n        name: \"Pompa Tangki\",\n        status: pumpStatus,\n        mode: pumpMode,\n        tank_level: tankLevel\n    },\n\n    conveyor: {\n        name: \"Motor Conveyor\",\n        status: conveyorStatus,\n        mode: conveyorMode,\n        vibration: vibration\n    }\n};\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 840,
+        "wires": [
+            [
+                "d52446aa24376aac",
+                "9f48ad77ddca32f4",
+                "ac13234566089e43"
+            ]
+        ]
+    },
+    {
+        "id": "bba6c99c87b36044",
+        "type": "ui-text",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "order": 9,
+        "width": 0,
+        "height": 0,
+        "name": "Status Pompa Tangki",
+        "label": "Status Pompa Tangki",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1020,
+        "y": 900,
+        "wires": []
+    },
+    {
+        "id": "36eb78b83a0e140b",
+        "type": "ui-text",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "order": 8,
+        "width": 0,
+        "height": 0,
+        "name": "Status Motor Conveyor",
+        "label": "Status Motor Conveyor",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1020,
+        "y": 940,
+        "wires": []
+    },
+    {
+        "id": "9f48ad77ddca32f4",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 13",
+        "func": "if (!msg.payload || !msg.payload.pump) {\n    node.warn(\"Data pompa tidak ditemukan\");\n    return null;\n}\n\nmsg.payload = msg.payload.pump.status;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 790,
+        "y": 900,
+        "wires": [
+            [
+                "bba6c99c87b36044"
+            ]
+        ]
+    },
+    {
+        "id": "ac13234566089e43",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "function 14",
+        "func": "if (!msg.payload || !msg.payload.conveyor) {\n    node.warn(\"Data conveyor tidak ditemukan\");\n    return null;\n}\n\nmsg.payload = msg.payload.conveyor.status;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 790,
+        "y": 960,
+        "wires": [
+            [
+                "36eb78b83a0e140b"
+            ]
+        ]
+    },
+    {
+        "id": "40fe0d3ce17d8fd5",
+        "type": "debug",
+        "z": "849727319b6c85d7",
+        "name": "debug 7",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 950,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "99755b154dbed7b8",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "Device Online Offline Monitor",
+        "func": "\nlet devices = context.get(\"deviceLastSeen\") || {};\n\nif (msg.statusCheck !== true) {\n    // Ambil pesan dari Kafka Consumer\n    let raw = msg.payload;\n\n    // Menangani beberapa kemungkinan struktur pesan KafkaJS\n    if (raw && raw.payload && raw.payload.value !== undefined) {\n        raw = raw.payload.value;\n    } else if (raw && raw.value !== undefined) {\n        raw = raw.value;\n    }\n\n    if (Buffer.isBuffer(raw)) {\n        raw = raw.toString(\"utf8\");\n    }\n\n    let data;\n\n    try {\n        data = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n    } catch (err) {\n        node.warn(\"JSON status perangkat tidak valid\");\n        return null;\n    }\n\n    if (!data || !data.device_id) {\n        return null;\n    }\n\n    const id = String(data.device_id);\n\n    if (id === \"pks_01\" || id === \"pks_02\") {\n        devices[id] = Date.now();\n        context.set(\"deviceLastSeen\", devices);\n    }\n}\n\n// Periksa status setiap perangkat\nconst now = Date.now();\nconst timeout = 20000;\n\nfunction getStatus(id) {\n    const lastSeen = devices[id];\n\n    if (!lastSeen) {\n        return \"BELUM ADA DATA\";\n    }\n\n    if (now - lastSeen > timeout) {\n        return \"OFFLINE\";\n    }\n\n    return \"ONLINE\";\n}\n\nconst status1 = getStatus(\"pks_01\");\nconst status2 = getStatus(\"pks_02\");\n\nmsg.payload =\n    \"STATUS PERANGKAT PABRIK KELAPA SAWIT\\n\\n\" +\n    \"PKS 01 : \" + status1 + \"\\n\" +\n    \"PKS 02 : \" + status2;\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 800,
+        "y": 360,
+        "wires": [
+            [
+                "eb02c2df14c25d84"
+            ]
+        ]
+    },
+    {
+        "id": "055daaf53289a37f",
+        "type": "inject",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "statuscheck",
+                "v": "true",
+                "vt": "bool"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 750,
+        "y": 260,
+        "wires": [
+            [
+                "99755b154dbed7b8"
+            ]
+        ]
+    },
+    {
+        "id": "eb02c2df14c25d84",
+        "type": "ui-text",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "order": 7,
+        "width": 0,
+        "height": 0,
+        "name": "Status Perangkat",
+        "label": "Status Perangkat",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1110,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "3161d945988cb23f",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "Prepare Alert for InfluxDB",
+        "func": "\nconst alerts = Array.isArray(msg.payload) ? msg.payload : [];\n\nfor (const alert of alerts) {\n    if (\n        !alert.device_id ||\n        !alert.sensor ||\n        !alert.status ||\n        !Number.isFinite(Number(alert.value))\n    ) {\n        node.warn(\"Data alert tidak lengkap\");\n        continue;\n    }\n\n    const fields = {\n        value: Number(alert.value),\n        message: `${alert.status}: ${alert.sensor}`\n    };\n\n    const tags = {\n        device_id: String(alert.device_id),\n        sensor: String(alert.sensor),\n        status: String(alert.status)\n    };\n\n    node.send({\n        measurement: \"alert_events\",\n        payload: [fields, tags],\n        timestamp: new Date()\n    });\n}\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1150,
+        "y": 420,
+        "wires": [
+            [
+                "4ba23f1355ced402"
+            ]
+        ]
+    },
+    {
+        "id": "4ba23f1355ced402",
+        "type": "influxdb out",
+        "z": "849727319b6c85d7",
+        "influxdb": "9754e69c58f59dae",
+        "name": "",
+        "measurement": "alert_events",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "organisation",
+        "bucket": "bucket",
+        "x": 1290,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "db17d913fccbba69",
+        "type": "mqtt in",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "topic": "pks/control/#",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "133f74626d5a759c",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 470,
+        "y": 860,
+        "wires": [
+            [
+                "dfdbed681c47492c"
+            ]
+        ]
+    },
+    {
+        "id": "eb1522eff968c4fd",
+        "type": "ui-button",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Pompa AUTO",
+        "label": "Pompa AUTO",
+        "order": 6,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"mode\":\"AUTO\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 1280,
+        "y": 840,
+        "wires": [
+            [
+                "52bbe8ab480142b5"
+            ]
+        ]
+    },
+    {
+        "id": "684caf9820ceb414",
+        "type": "ui-button",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Pompa MANUAL ON",
+        "label": "Pompa MANUAL ON",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"mode\":\"MANUAL\",\"command\":\"ON\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 1280,
+        "y": 880,
+        "wires": [
+            [
+                "52bbe8ab480142b5"
+            ]
+        ]
+    },
+    {
+        "id": "368730939f454b99",
+        "type": "ui-button",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Pompa MANUAL OFF",
+        "label": "Pompa MANUAL OFF",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"mode\":\"MANUAL\",\"command\":\"OFF\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 1300,
+        "y": 920,
+        "wires": [
+            [
+                "52bbe8ab480142b5"
+            ]
+        ]
+    },
+    {
+        "id": "52bbe8ab480142b5",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "Format Kontrol Pompa",
+        "func": "let command = msg.payload;\n\nif (typeof command === \"string\") {\n    try {\n        command = JSON.parse(command);\n    } catch (err) {\n        node.warn(\"Format perintah pompa tidak valid\");\n        return null;\n    }\n}\n\nif (!command || ![\"AUTO\", \"MANUAL\"].includes(command.mode)) {\n    return null;\n}\n\nif (\n    command.mode === \"MANUAL\" &&\n    ![\"ON\", \"OFF\"].includes(command.command)\n) {\n    return null;\n}\n\nmsg.topic = \"pks/control/pump\";\nmsg.payload = JSON.stringify(command);\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1580,
+        "y": 880,
+        "wires": [
+            [
+                "7e61edb68b6c1a71"
+            ]
+        ]
+    },
+    {
+        "id": "7e61edb68b6c1a71",
+        "type": "mqtt out",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "topic": "pks/control/pump",
+        "qos": "1",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "133f74626d5a759c",
+        "x": 1850,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "418867d823451776",
+        "type": "ui-button",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Conveyor AUTO",
+        "label": "Conveyor AUTO",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"mode\":\"AUTO\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 1300,
+        "y": 1020,
+        "wires": [
+            [
+                "0e6d797f603502fb"
+            ]
+        ]
+    },
+    {
+        "id": "cc4ece5815e3c29d",
+        "type": "ui-button",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Conveyor MANUAL ON",
+        "label": "Conveyor MANUAL ON",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"mode\":\"MANUAL\",\"command\":\"ON\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 1350,
+        "y": 1080,
+        "wires": [
+            [
+                "0e6d797f603502fb"
+            ]
+        ]
+    },
+    {
+        "id": "c9143bb9f327c2fc",
+        "type": "ui-button",
+        "z": "849727319b6c85d7",
+        "group": "abe0979453c3d3bf",
+        "name": "Conveyor MANUAL OFF",
+        "label": "Conveyor MANUAL OFF",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"mode\":\"MANUAL\",\"command\":\"OFF\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 1350,
+        "y": 1140,
+        "wires": [
+            [
+                "0e6d797f603502fb"
+            ]
+        ]
+    },
+    {
+        "id": "0e6d797f603502fb",
+        "type": "function",
+        "z": "849727319b6c85d7",
+        "name": "Format Kontrol Conveyor",
+        "func": "let command = msg.payload;\n\nif (typeof command === \"string\") {\n    try {\n        command = JSON.parse(command);\n    } catch (err) {\n        node.warn(\"Format perintah conveyor tidak valid\");\n        return null;\n    }\n}\n\nif (!command || ![\"AUTO\", \"MANUAL\"].includes(command.mode)) {\n    return null;\n}\n\nif (\n    command.mode === \"MANUAL\" &&\n    ![\"ON\", \"OFF\"].includes(command.command)\n) {\n    return null;\n}\n\nmsg.topic = \"pks/control/conveyor\";\nmsg.payload = JSON.stringify(command);\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1650,
+        "y": 1080,
+        "wires": [
+            [
+                "b48a2ecd6baa0fd6"
+            ]
+        ]
+    },
+    {
+        "id": "b48a2ecd6baa0fd6",
+        "type": "mqtt out",
+        "z": "849727319b6c85d7",
+        "name": "",
+        "topic": "pks/control/conveyor",
+        "qos": "1",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "133f74626d5a759c",
+        "x": 1920,
+        "y": 1100,
+        "wires": []
+    },
+    {
+        "id": "133f74626d5a759c",
+        "type": "mqtt-broker",
+        "name": "mqtt",
+        "broker": "localhost",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "7cac72bf96f910dc",
+        "type": "kafkajs-client",
+        "name": "Kafka Producer",
+        "brokers": "localhost:9092",
+        "clientid": "pks-node-red",
+        "connectiontimeout": 3000,
+        "requesttimeout": 25000,
+        "advancedretry": true,
+        "maxretrytime": 30000,
+        "initialretrytime": 300,
+        "factor": 0.2,
+        "multiplier": 2,
+        "retries": 5,
+        "auth": "none",
+        "tlsselfsign": false,
+        "tlscacert": "",
+        "tlsclientcert": "",
+        "tlsprivatekey": "",
+        "tlspassphrase": "",
+        "saslssl": true,
+        "saslmechanism": "plain",
+        "loglevel": "error"
+    },
+    {
+        "id": "83d7c6bedac28208",
+        "type": "kafkajs-client",
+        "name": "",
+        "brokers": "localhost:9092",
+        "clientid": "pks-influx-node-red",
+        "connectiontimeout": 3000,
+        "requesttimeout": 25000,
+        "advancedretry": false,
+        "maxretrytime": 30000,
+        "initialretrytime": 300,
+        "factor": 0.2,
+        "multiplier": 2,
+        "retries": 5,
+        "auth": "none",
+        "tlsselfsign": false,
+        "tlscacert": "",
+        "tlsclientcert": "",
+        "tlsprivatekey": "",
+        "tlspassphrase": "",
+        "saslssl": true,
+        "saslmechanism": "plain",
+        "loglevel": "error"
+    },
+    {
+        "id": "9754e69c58f59dae",
+        "type": "influxdb",
+        "hostname": "localhost",
+        "port": 8086,
+        "protocol": "http",
+        "database": "pks_monitoring",
+        "name": "influx",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "1.x",
+        "url": "http://localhost:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "abe0979453c3d3bf",
+        "type": "ui-group",
+        "name": "Kondisi Mesin dan Tangki",
+        "page": "c57874552c481a78",
+        "width": "12",
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "c57874552c481a78",
+        "type": "ui-page",
+        "name": "monitoring",
+        "ui": "b68f8711698ac264",
+        "path": "/monitoring",
+        "icon": "dashboard",
+        "layout": "grid",
+        "theme": "500e7b7cf32316ee",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "12"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "12"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "12"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "order": 1,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "b68f8711698ac264",
+        "type": "ui-base",
+        "name": "My Dashboard",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "500e7b7cf32316ee",
+        "type": "ui-theme",
+        "name": "Default Theme",
+        "colors": {
+            "surface": "#fcfcfd",
+            "primary": "#0d74ce",
+            "bgPage": "#f9f9fb",
+            "groupBg": "#ffffff",
+            "groupOutline": "#d9d9e0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "55cde48d1ceb60a9",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-kafkajs": "0.0.7",
+            "node-red-contrib-influxdb": "0.7.0",
+            "@flowfuse/node-red-dashboard": "1.37.0"
+        }
+    }
+]
