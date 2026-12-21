@@ -1,0 +1,13 @@
+{
+  "name": "pks-iot-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulator data sensor dua perangkat PKS melalui MQTT",
+  "main": "simulator.js",
+  "scripts": {
+    "start": "node simulator.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.4"
+  }
+}
