@@ -72,17 +72,6 @@ Pastikan Node.js, Node-RED, Mosquitto, Apache Kafka, dan InfluxDB sudah terinsta
 
 Pastikan konfigurasi broker MQTT, Kafka, dan InfluxDB sesuai dengan lingkungan komputer yang digunakan.
 
-## 8. Struktur Repository
-
-```text
-pks-iot-monitoring/
-├── flows.json
-├── simulator.js
-├── config/
-│   └── configuration.md
-└── README.md
-```
-
-## 9. Keterbatasan dan Pengembangan
+## 8. Keterbatasan dan Pengembangan
 
 Sistem masih menggunakan data simulasi dan aktuator virtual. Pengembangan berikutnya dapat mencakup integrasi sensor fisik, pengamanan komunikasi, autentikasi perangkat, pemantauan kesehatan broker, dan pengujian pada lingkungan operasional sebenarnya.
